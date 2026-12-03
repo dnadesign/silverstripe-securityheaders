@@ -8,13 +8,15 @@ use SilverStripe\Control\Middleware\HTTPMiddleware;
 use SilverStripe\Core\Config\Config;
 
 /**
- * Adds inline script hashes to script-src from the final HTML response body.
+ * Adds inline script hashes or a per-request nonce to script-src from the final HTML response body.
  */
 class ContentSecurityPolicyMiddleware implements HTTPMiddleware
 {
   const MODE_NONE = 'none';
 
   const MODE_HASH = 'hash';
+
+  const MODE_NONCE = 'nonce';
 
   const SCRIPT_PATTERN = '/<script\b([^>]*)>(.*?)<\/script\s*>/is';
 
@@ -23,9 +25,21 @@ class ContentSecurityPolicyMiddleware implements HTTPMiddleware
    */
   const EXECUTABLE_TYPES = ['', 'module', 'importmap', 'speculationrules'];
 
+  protected static $depth = 0;
+
   public function process(HTTPRequest $request, callable $delegate)
   {
-    $response = $delegate($request);
+    if (self::$depth === 0) {
+      CSPNonce::reset();
+    }
+
+    self::$depth++;
+
+    try {
+      $response = $delegate($request);
+    } finally {
+      self::$depth--;
+    }
 
     if (!$response instanceof HTTPResponse || self::getMode() === self::MODE_NONE || !self::isHtml($response)) {
       return $response;
@@ -64,7 +78,22 @@ class ContentSecurityPolicyMiddleware implements HTTPMiddleware
    */
   private static function getScriptSources(HTTPResponse $response): ?array
   {
-    if (self::getMode() !== self::MODE_HASH) {
+    $mode = self::getMode();
+
+    if ($mode === self::MODE_NONCE) {
+      $nonce = CSPNonce::get();
+      $body = self::injectNonce((string) $response->getBody(), $nonce);
+
+      if ($body === null) {
+        return null;
+      }
+
+      $response->setBody($body);
+
+      return array_merge(["'nonce-" . $nonce . "'"], self::getStaticHashes());
+    }
+
+    if ($mode !== self::MODE_HASH) {
       return null;
     }
 
@@ -75,6 +104,18 @@ class ContentSecurityPolicyMiddleware implements HTTPMiddleware
     }
 
     return array_values(array_unique(array_merge($hashes, self::getStaticHashes())));
+  }
+
+  /**
+   * Sets the nonce on every script tag, replacing any stale nonce from a cached partial.
+   */
+  private static function injectNonce(string $html, string $nonce): ?string
+  {
+    return preg_replace_callback('/<script\b([^>]*)>/i', function ($match) use ($nonce) {
+      $attributes = preg_replace('/\snonce\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s"\'>]+)/i', '', $match[1]);
+
+      return '<script nonce="' . $nonce . '"' . $attributes . '>';
+    }, $html);
   }
 
   /**
