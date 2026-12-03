@@ -9,3 +9,11 @@ PageController:
 
 DNADesign\SecurityHeaders\SecurityHeadersExtension:
   report_only: false
+  script_src_mode: none
+  script_src_hashes: []
+
+SilverStripe\Core\Injector\Injector:
+  SilverStripe\Control\Director:
+    properties:
+      Middlewares:
+        SecurityHeadersCSPMiddleware: '%$DNADesign\SecurityHeaders\ContentSecurityPolicyMiddleware'
