@@ -74,13 +74,27 @@ DNADesign\SecurityHeaders\SecurityHeadersExtension:
         - '''self'''
 ```
 
+## Environment variables
+
+Environment variables can be used by wrapping the variable name in backticks. If the variable is not set, the entry is dropped.
+
+```yml
+DNADesign\SecurityHeaders\SecurityHeadersExtension:
+  whitelist:
+    connect-src:
+      data:
+        - "'self'"
+        - "`ENVIRONMENT_VARIABLE_EXAMPLE`"
+```
+
+
 ## Inline scripts without 'unsafe-inline'
 
 `script_src_mode` controls how inline scripts are allowed by `script-src`. The extra sources are added by
 `DNADesign\SecurityHeaders\ContentSecurityPolicyMiddleware`, which post-processes the final HTML response,
 so content from `<% cached %>` partials is covered. Only HTML responses that already carry the policy header
 set by `SecurityHeadersExtension` are changed; JSON, file downloads and CMS responses are left alone.
-No headers are sent in dev mode, so test these modes on a test or UAT environment.
+No headers are sent in dev mode unless `force_headers_in_dev` is set (see Testing).
 
 | Config key | Default | Description |
 | --- | --- | --- |
@@ -141,6 +155,12 @@ DNADesign\SecurityHeaders\SecurityHeadersExtension:
 ## Testing
 
 You can test your CSP rules with [CSP Evaluator](https://chrome.google.com/webstore/detail/csp-evaluator/fjohamlofnakbnbfjkohkbdigoodcejf) and [Caspr:Enforcer](https://chrome.google.com/webstore/detail/caspr-enforcer/fekcdjkhlbjngkimekikebfegbijjafd)
+
+For local testing you can force the CSP and headers to be added by setting force_headers_in_dev to true
+```yml
+DNADesign\SecurityHeaders\SecurityHeadersExtension:
+    force_headers_in_dev: true
+```
 
 ## References
 This module was based on [guttmann/silverstripe-security-headers](https://github.com/guttmann/silverstripe-security-headers)

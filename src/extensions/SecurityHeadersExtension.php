@@ -4,6 +4,7 @@ namespace DNADesign\SecurityHeaders;
 
 use SilverStripe\Control\Director;
 use SilverStripe\Core\Config\Config;
+use SilverStripe\Core\Environment;
 use SilverStripe\Core\Extension;
 
 /**
@@ -15,6 +16,8 @@ use SilverStripe\Core\Extension;
 
 class SecurityHeadersExtension extends Extension
 {
+  private static $force_headers_in_dev = false;
+
   private static $report_only = false;
 
   private static $script_src_mode = 'none';
@@ -27,9 +30,10 @@ class SecurityHeadersExtension extends Extension
     $exceptions = (array) Config::inst()->get(SecurityHeadersExtension::class, 'exceptions');
 
     if (!in_array($this->owner->data(), $exceptions)) {
-      if (!Director::isDev()) {
+      if (!Director::isDev() || Config::inst()->get(SecurityHeadersExtension::class, 'force_headers_in_dev')) {
         $headersToSend = (array) Config::inst()->get(SecurityHeadersExtension::class, 'headers');
         $whitelist = (array) Config::inst()->get(SecurityHeadersExtension::class, 'whitelist');
+        $whitelist = $this->processEnvironmentVariables($whitelist);
         $whitelistValue = null;
 
         if ($whitelist) {
@@ -37,13 +41,13 @@ class SecurityHeadersExtension extends Extension
         }
 
         foreach ($headersToSend as $header => $value) {
-          $suporttedBrowser = $this->browserHasWorkingCSPImplementation();
-
-          if ($header === 'Content-Security-Policy' && !$suporttedBrowser && ($value === '' || $value === false)) {
-            continue;
-          }
-
           if ($header === 'Content-Security-Policy') {
+            $supportedBrowser = $this->browserHasWorkingCSPImplementation();
+
+            if (!$supportedBrowser && ($value === '' || $value === false)) {
+              continue;
+            }
+
             if ($whitelistValue) {
               $response->addHeader(self::getPolicyHeaderName(), $whitelistValue . self::getReportingDirectives());
             }
@@ -130,5 +134,36 @@ class SecurityHeadersExtension extends Extension
     }
 
     return $sources;
+  }
+
+  /**
+   * Process environment variables in the whitelist configuration
+   * Replaces backtick-wrapped environment variable names with their values
+   * @param array $whitelist
+   * @return array
+   */
+  private function processEnvironmentVariables($whitelist)
+  {
+    foreach ($whitelist as $directive => $config) {
+      if (isset($config['data']) && is_array($config['data'])) {
+        foreach ($config['data'] as $index => $value) {
+          // Check if the value is wrapped in backticks (environment variable syntax)
+          if (is_string($value) && preg_match('/^`([^`]+)`$/', $value, $matches)) {
+            $envVar = $matches[1];
+            $envValue = Environment::getEnv($envVar);
+
+            if ($envValue !== false && $envValue !== null) {
+              $whitelist[$directive]['data'][$index] = $envValue;
+            } else {
+              // Remove the invalid environment variable from the array
+              unset($whitelist[$directive]['data'][$index]);
+            }
+          }
+        }
+        // Re-index the array after potential unset operations
+        $whitelist[$directive]['data'] = array_values($whitelist[$directive]['data']);
+      }
+    }
+    return $whitelist;
   }
 }
