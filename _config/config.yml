@@ -6,3 +6,6 @@ After:
 PageController:
   extensions:
     - DNADesign\SecurityHeaders\SecurityHeadersExtension
+
+DNADesign\SecurityHeaders\SecurityHeadersExtension:
+  report_only: false
