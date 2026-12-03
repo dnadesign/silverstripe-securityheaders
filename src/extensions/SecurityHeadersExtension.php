@@ -15,6 +15,12 @@ use SilverStripe\Core\Extension;
 
 class SecurityHeadersExtension extends Extension
 {
+  private static $report_only = false;
+
+  private static $script_src_mode = 'none';
+
+  private static $script_src_hashes = [];
+
   public function onAfterInit()
   {
     $response = $this->owner->getResponse();
