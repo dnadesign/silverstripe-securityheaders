@@ -6,3 +6,18 @@ After:
 PageController:
   extensions:
     - DNADesign\SecurityHeaders\SecurityHeadersExtension
+
+SilverStripe\Core\Injector\Injector:
+  SilverStripe\Control\Director:
+    properties:
+      Middlewares:
+        SecurityHeadersCSPMiddleware: '%$DNADesign\SecurityHeaders\ContentSecurityPolicyMiddleware'
+
+---
+Name: silverstripe-securityheaders-requirements
+After:
+  - '#assetscore'
+---
+SilverStripe\Core\Injector\Injector:
+  SilverStripe\View\Requirements_Backend:
+    class: DNADesign\SecurityHeaders\CSPRequirementsBackend
