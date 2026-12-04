@@ -16,9 +16,13 @@ use SilverStripe\Core\Extension;
 
 class SecurityHeadersExtension extends Extension
 {
+  private static $force_headers_in_dev = true;
+
   private static $report_only = false;
 
-  private static $script_src_mode = 'none';
+  private static $report_only_in_dev = true;
+
+  private static $script_src_mode = 'hash';
 
   private static $script_src_hashes = [];
 
@@ -83,11 +87,14 @@ class SecurityHeadersExtension extends Extension
   }
 
   /**
-   * The CSP header name, switched to report-only when configured.
+   * The CSP header name, switched to report-only when configured, and in dev unless report_only_in_dev is off.
    */
   public static function getPolicyHeaderName(): string
   {
-    if (Config::inst()->get(SecurityHeadersExtension::class, 'report_only')) {
+    $config = Config::inst();
+    $reportOnlyInDev = Director::isDev() && $config->get(SecurityHeadersExtension::class, 'report_only_in_dev');
+
+    if ($reportOnlyInDev || $config->get(SecurityHeadersExtension::class, 'report_only')) {
       return 'Content-Security-Policy-Report-Only';
     }
 
