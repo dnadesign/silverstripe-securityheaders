@@ -26,6 +26,8 @@ class SecurityHeadersExtension extends Extension
 
   private static $script_src_hashes = [];
 
+  private static $acknowledged_risks = [];
+
   public function onAfterInit()
   {
     $response = $this->owner->getResponse();
@@ -35,7 +37,7 @@ class SecurityHeadersExtension extends Extension
       if (!Director::isDev() || Config::inst()->get(SecurityHeadersExtension::class, 'force_headers_in_dev')) {
         $headersToSend = (array) Config::inst()->get(SecurityHeadersExtension::class, 'headers');
         $whitelist = (array) Config::inst()->get(SecurityHeadersExtension::class, 'whitelist');
-        $whitelist = $this->processEnvironmentVariables($whitelist);
+        $whitelist = self::processEnvironmentVariables($whitelist);
         $whitelistValue = null;
 
         if ($whitelist) {
@@ -147,7 +149,7 @@ class SecurityHeadersExtension extends Extension
    * @param array $whitelist
    * @return array
    */
-  private function processEnvironmentVariables($whitelist)
+  public static function processEnvironmentVariables($whitelist)
   {
     foreach ($whitelist as $directive => $config) {
       if (isset($config['data']) && is_array($config['data'])) {

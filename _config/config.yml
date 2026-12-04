@@ -14,6 +14,24 @@ SilverStripe\Core\Injector\Injector:
         SecurityHeadersCSPMiddleware: '%$DNADesign\SecurityHeaders\ContentSecurityPolicyMiddleware'
 
 ---
+Name: silverstripe-securityheaders-build-ss5
+Only:
+  classexists: 'SilverStripe\ORM\DatabaseAdmin'
+---
+SilverStripe\ORM\DatabaseAdmin:
+  extensions:
+    - DNADesign\SecurityHeaders\SecurityHeadersBuildExtension
+
+---
+Name: silverstripe-securityheaders-build-ss6
+Only:
+  classexists: 'SilverStripe\Dev\Command\DbBuild'
+---
+SilverStripe\Dev\Command\DbBuild:
+  extensions:
+    - DNADesign\SecurityHeaders\SecurityHeadersBuildExtension
+
+---
 Name: silverstripe-securityheaders-requirements
 After:
   - '#assetscore'
