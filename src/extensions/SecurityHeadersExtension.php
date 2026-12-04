@@ -16,6 +16,8 @@ use SilverStripe\Core\Extension;
 
 class SecurityHeadersExtension extends Extension
 {
+  private static $report_only = false;
+
   public function onAfterInit()
   {
     $response = $this->owner->getResponse();
@@ -41,7 +43,7 @@ class SecurityHeadersExtension extends Extension
             }
 
             if ($whitelistValue) {
-              $response->addHeader($header, $whitelistValue);
+              $response->addHeader(self::getPolicyHeaderName(), $whitelistValue . self::getReportingDirectives());
             }
           } else {
             $response->addHeader($header, $value);
@@ -74,6 +76,38 @@ class SecurityHeadersExtension extends Extension
     }
 
     return true;
+  }
+
+  /**
+   * The CSP header name, switched to report-only when configured.
+   */
+  public static function getPolicyHeaderName(): string
+  {
+    if (Config::inst()->get(SecurityHeadersExtension::class, 'report_only')) {
+      return 'Content-Security-Policy-Report-Only';
+    }
+
+    return 'Content-Security-Policy';
+  }
+
+  /**
+   * Builds the optional report-uri and report-to directives.
+   */
+  private static function getReportingDirectives(): string
+  {
+    $directives = '';
+    $reportUri = Config::inst()->get(SecurityHeadersExtension::class, 'report_uri');
+    $reportTo = Config::inst()->get(SecurityHeadersExtension::class, 'report_to');
+
+    if ($reportUri) {
+      $directives .= 'report-uri ' . $reportUri . '; ';
+    }
+
+    if ($reportTo) {
+      $directives .= 'report-to ' . $reportTo . '; ';
+    }
+
+    return $directives;
   }
 
   private static function getSources($whitelist)
