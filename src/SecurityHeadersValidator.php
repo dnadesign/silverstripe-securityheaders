@@ -62,6 +62,46 @@ class SecurityHeadersValidator
     return $this;
   }
 
+  /**
+   * Checks a CSP written in the CMS against the same script-src and frame-ancestors rules as the YAML policy.
+   */
+  public function validateOverride(string $policy): self
+  {
+    $this->reset();
+    $directives = self::parsePolicy($policy);
+
+    if (!$directives) {
+      $this->errors[] = 'The CSP override is empty';
+
+      return $this;
+    }
+
+    $this->checkDirectives($directives);
+
+    return $this;
+  }
+
+  /**
+   * Splits a CSP string into lower-cased directive names and their sources.
+   */
+  public static function parsePolicy(string $policy): array
+  {
+    $directives = [];
+
+    foreach (explode(';', $policy) as $part) {
+      $tokens = preg_split('/\s+/', trim($part), -1, PREG_SPLIT_NO_EMPTY);
+
+      if (!$tokens) {
+        continue;
+      }
+
+      $name = strtolower(array_shift($tokens));
+      $directives[$name] = array_merge($directives[$name] ?? [], $tokens);
+    }
+
+    return $directives;
+  }
+
   public function getErrors(): array
   {
     return $this->errors;

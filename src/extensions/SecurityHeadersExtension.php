@@ -28,6 +28,8 @@ class SecurityHeadersExtension extends Extension
 
   private static $acknowledged_risks = [];
 
+  private static $allow_cms_override = false;
+
   public function onAfterInit()
   {
     $response = $this->owner->getResponse();
@@ -36,13 +38,7 @@ class SecurityHeadersExtension extends Extension
     if (!in_array($this->owner->data(), $exceptions)) {
       if (!Director::isDev() || Config::inst()->get(SecurityHeadersExtension::class, 'force_headers_in_dev')) {
         $headersToSend = (array) Config::inst()->get(SecurityHeadersExtension::class, 'headers');
-        $whitelist = (array) Config::inst()->get(SecurityHeadersExtension::class, 'whitelist');
-        $whitelist = self::processEnvironmentVariables($whitelist);
-        $whitelistValue = null;
-
-        if ($whitelist) {
-          $whitelistValue = $this->getSources($whitelist);
-        }
+        $whitelistValue = CSPOverrideSiteConfigExtension::getActivePolicy() ?? self::getConfiguredPolicy();
 
         foreach ($headersToSend as $header => $value) {
           if ($header === 'Content-Security-Policy') {
@@ -86,6 +82,16 @@ class SecurityHeadersExtension extends Extension
     }
 
     return true;
+  }
+
+  /**
+   * The CSP built from the YAML whitelist, or null when no whitelist is configured.
+   */
+  public static function getConfiguredPolicy(): ?string
+  {
+    $whitelist = self::processEnvironmentVariables((array) Config::inst()->get(SecurityHeadersExtension::class, 'whitelist'));
+
+    return $whitelist ? self::getSources($whitelist) : null;
   }
 
   /**

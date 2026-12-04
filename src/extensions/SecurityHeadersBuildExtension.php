@@ -9,7 +9,10 @@ use RecursiveIteratorIterator;
 use SilverStripe\Control\Director;
 use SilverStripe\Core\Config\Config;
 use SilverStripe\Core\Extension;
+use SilverStripe\ORM\DataObject;
 use SilverStripe\ORM\DB;
+use SilverStripe\ORM\Queries\SQLSelect;
+use SilverStripe\SiteConfig\SiteConfig;
 
 /**
  * Fails dev/build when the security headers config weakens the site without an acknowledged reason.
@@ -27,7 +30,7 @@ class SecurityHeadersBuildExtension extends Extension
 
     $validator = SecurityHeadersValidator::create()->validate(Director::isLive());
 
-    foreach (array_merge($validator->getWarnings(), self::getTemplateInlineScripts()) as $warning) {
+    foreach (array_merge($validator->getWarnings(), self::getIgnoredOverrides(), self::getTemplateInlineScripts()) as $warning) {
       DB::alteration_message('Security headers: ' . $warning, 'notice');
     }
 
@@ -90,5 +93,40 @@ class SecurityHeadersBuildExtension extends Extension
     sort($files);
 
     return $files;
+  }
+
+  /**
+   * Describes each CMS override that is switched on but not being sent, and why, reading the table directly so subsite and locale filters cannot hide rows.
+   */
+  private static function getIgnoredOverrides(): array
+  {
+    if (!class_exists(SiteConfig::class) || !SiteConfig::singleton()->hasExtension(CSPOverrideSiteConfigExtension::class)) {
+      return [];
+    }
+
+    $messages = [];
+    $enabled = CSPOverrideSiteConfigExtension::isEnabled();
+    $table = DataObject::getSchema()->tableName(SiteConfig::class);
+    $rows = SQLSelect::create(['"ID"', '"Title"', '"CustomCSPMode"', '"CustomCSP"'], '"' . $table . '"', ['"OverrideYML"' => 1])->execute();
+
+    foreach ($rows as $row) {
+      $label = sprintf('CMS CSP override on SiteConfig #%d (%s)', $row['ID'], $row['Title']);
+
+      if (!$enabled) {
+        $messages[] = $label . ' is ignored because allow_cms_override is off';
+        continue;
+      }
+
+      $policy = CSPOverrideSiteConfigExtension::buildEffectivePolicy((string) $row['CustomCSP'], $row['CustomCSPMode']);
+      $errors = trim((string) $row['CustomCSP']) === ''
+        ? ['the override is empty']
+        : SecurityHeadersValidator::create()->validateOverride($policy)->getErrors();
+
+      if ($errors) {
+        $messages[] = $label . ' is ignored, so the YAML CSP is sent instead: ' . implode('; ', $errors);
+      }
+    }
+
+    return $messages;
   }
 }

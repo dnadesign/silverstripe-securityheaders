@@ -32,6 +32,15 @@ SilverStripe\Dev\Command\DbBuild:
     - DNADesign\SecurityHeaders\SecurityHeadersBuildExtension
 
 ---
+Name: silverstripe-securityheaders-cms-override
+Only:
+  classexists: 'SilverStripe\SiteConfig\SiteConfig'
+---
+SilverStripe\SiteConfig\SiteConfig:
+  extensions:
+    - DNADesign\SecurityHeaders\CSPOverrideSiteConfigExtension
+
+---
 Name: silverstripe-securityheaders-requirements
 After:
   - '#assetscore'
