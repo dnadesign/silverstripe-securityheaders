@@ -6,3 +6,45 @@ After:
 PageController:
   extensions:
     - DNADesign\SecurityHeaders\SecurityHeadersExtension
+
+SilverStripe\Core\Injector\Injector:
+  SilverStripe\Control\Director:
+    properties:
+      Middlewares:
+        SecurityHeadersCSPMiddleware: '%$DNADesign\SecurityHeaders\ContentSecurityPolicyMiddleware'
+
+---
+Name: silverstripe-securityheaders-build-ss5
+Only:
+  classexists: 'SilverStripe\ORM\DatabaseAdmin'
+---
+SilverStripe\ORM\DatabaseAdmin:
+  extensions:
+    - DNADesign\SecurityHeaders\SecurityHeadersBuildExtension
+
+---
+Name: silverstripe-securityheaders-build-ss6
+Only:
+  classexists: 'SilverStripe\Dev\Command\DbBuild'
+---
+SilverStripe\Dev\Command\DbBuild:
+  extensions:
+    - DNADesign\SecurityHeaders\SecurityHeadersBuildExtension
+
+---
+Name: silverstripe-securityheaders-cms-override
+Only:
+  classexists: 'SilverStripe\SiteConfig\SiteConfig'
+---
+SilverStripe\SiteConfig\SiteConfig:
+  extensions:
+    - DNADesign\SecurityHeaders\CSPOverrideSiteConfigExtension
+
+---
+Name: silverstripe-securityheaders-requirements
+After:
+  - '#assetscore'
+---
+SilverStripe\Core\Injector\Injector:
+  SilverStripe\View\Requirements_Backend:
+    class: DNADesign\SecurityHeaders\CSPRequirementsBackend
